@@ -1,0 +1,17 @@
+[project]
+name = "auto-ml-big-data"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Valuxalo", email = "cleo200997@mail.ru" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+auto-ml-big-data = "auto_ml_big_data:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
