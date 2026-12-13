@@ -1,13 +1,20 @@
 import boto3
 from botocore.config import Config
+from dotenv import load_dotenv
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+
+ENV_FILE = ROOT_DIR / ".env"
+
+load_dotenv(ENV_FILE)
 
 from config import (
      AWS_ACCESS_KEY_ID,
      AWS_SECRET_ACCESS_KEY,
      RAW_DATA_PATH,
      S3_ENDPOINT,
-     S3_BUCKET
-)
+     S3_BUCKET)
 
 def create_s3_client():
     """Создаёт клиент Yandex Object Storage."""
@@ -30,7 +37,13 @@ def create_s3_client():
 
 
 def upload_file():
-    """Загружает исходный CSV-файл в Yandex Object Storage."""
+    """
+    Проверяет наличие исходного CSV в S3.
+
+    Если объект существует и его размер совпадает с локальным файлом,
+    повторная загрузка не выполняется.
+    Загружает исходный CSV-файл в Yandex Object Storage.
+    """
 
     s3 = create_s3_client()
 

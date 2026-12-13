@@ -161,9 +161,15 @@ def convert_csv_to_parquet(
     output_path: str | Path = PARQUET_PATH,
 ) -> tuple[float, int]:
 
-    print("\n========== CSV TO PARQUET ==========")
+    print("\n========== CSV TO PARQUET AND PARTITIONING ==========")
 
     start_time = time.perf_counter()
+
+    df = (
+        df
+        .withColumn("year", F.year(F.col("Login Timestamp")))
+        .withColumn("month", F.month(F.col("Login Timestamp")))
+    )
 
     (
         df.write

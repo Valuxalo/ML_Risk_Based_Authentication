@@ -22,15 +22,13 @@ def find_project_root():
 
 ROOT_DIR = find_project_root()
 
-LOCAL_WORK_DIR = str(
-    ROOT_DIR / "spark-work" / "data"
-)
+LOCAL_WORK_DIR = ROOT_DIR / "spark-work" / "data"
 
 SUPPORTED_MODELS = [
     "logistic_regression",
     "random_forest",
 ]
-MODEL_NAME="logistic_regression"
+MODEL_NAME="random_forest"
 # =========================
 # CLOUD
 # =========================
@@ -41,16 +39,16 @@ S3_ENDPOINT = "storage.yandexcloud.net"
 
 if ENVIRONMENT == "local":
 
-    RAW_DATA_PATH = str(ROOT_DIR / "raw" / "rba-dataset.csv")
+    RAW_DATA_PATH = str(ROOT_DIR / "data" / "rba-dataset.csv")
 
     PARQUET_PATH = str(LOCAL_WORK_DIR / "parquet_snappy")
     FEATURES_PATH = str(LOCAL_WORK_DIR / "ato_features")
     SPLITS_PATH = str(LOCAL_WORK_DIR / "ato_splits")
-    LOCAL_SPARK_TEMP_DIR = str(LOCAL_WORK_DIR / "tmp")
-    LOCAL_SPARK_WAREHOUSE_DIR = str(LOCAL_WORK_DIR / "warehouse")
+    SPARK_TEMP_DIR = str(LOCAL_WORK_DIR / "tmp")
+    SPARK_WAREHOUSE_DIR = str(LOCAL_WORK_DIR / "warehouse")
 
     MODEL_PATH = str(
-        ROOT_DIR / "spark-work" / "models" / "logistic_regression" / "model"
+        ROOT_DIR / "spark-work" / "models"
 )
 
     RESULTS_PATH = str(LOCAL_WORK_DIR / "results")
@@ -67,7 +65,7 @@ elif ENVIRONMENT == "cloud":
     SPLITS_PATH = f"{S3_PREFIX}/processed/ato_splits"
     SPARK_TEMP_DIR = "/tmp/spark"
     SPARK_WAREHOUSE_DIR = "/tmp/spark-warehouse"
-    MODEL_PATH = f"{S3_PREFIX}/models/logistic_regression/model"
+    MODEL_PATH = f"{S3_PREFIX}/models"
 
     RESULTS_PATH = f"{S3_PREFIX}/results"
 

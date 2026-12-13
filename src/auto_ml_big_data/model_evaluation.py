@@ -6,6 +6,7 @@ from pyspark.ml.evaluation import (
     MulticlassClassificationEvaluator,
     BinaryClassificationEvaluator,
 )
+from pyspark.ml.functions import vector_to_array
 from pyspark.sql.types import DoubleType
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
@@ -18,8 +19,6 @@ from config import (MODEL_PATH,
                     ENVIRONMENT
 )
 from spark_session import stop_spark_session, create_spark_session
-
-METRICS_PATH = MODEL_PATH / "metrics.json"
 
 def load_sample(spark):
     """
@@ -104,7 +103,7 @@ def evaluate_model(
     predictions = predictions.withColumn(
         prediction_col,
         (
-            F.col(probability_col)[1] >= F.lit(threshold)
+            vector_to_array(F.col("probability"))[1] >= F.lit(threshold)
         ).cast("double"),
     )
 
@@ -301,7 +300,7 @@ def find_best_threshold(
     # Получаем вероятность положительного класса.
     probabilities = predictions.select(
         F.col(label_col).cast("double").alias("label"),
-        F.col(probability_col)[1].alias("probability"),
+        vector_to_array(F.col(probability_col))[1].alias("probability"),
     )
 
     # Проверяем количество положительных примеров.
@@ -426,6 +425,7 @@ def run_evaluation(
     spark: SparkSession,
     val_df: DataFrame = None,
     test_df: DataFrame = None,
+    model_name: str = MODEL_NAME  
 ):
     """
     Полный процесс оценки сохранённой модели.
@@ -436,7 +436,7 @@ def run_evaluation(
     if val_df is None or test_df is None:
         val_df, test_df = load_sample(spark)
 
-    model = load_model(spark)
+    model = load_model(spark, model_name)
 
     print("\n========== DATASET SIZES ==========")
     print(f"Validation: {val_df.count():,}")

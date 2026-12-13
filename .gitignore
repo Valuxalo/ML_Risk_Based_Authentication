@@ -10,3 +10,8 @@ wheels/
 .venv
 #data
 /data
+#.env
+.env
+#work directory
+/spark-work
+/logs

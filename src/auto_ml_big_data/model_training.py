@@ -119,8 +119,8 @@ def add_class_weights(
 # MODEL PATH
 # =========================
 
-def get_model_path(model_name: str) -> str:
-    """Возвращает отдельный путь для сохранения каждой модели."""
+def get_model_path(model_name: str = MODEL_NAME) -> str:
+    """Возвращает путь для сохранения конкретной модели."""
 
     if model_name not in SUPPORTED_MODELS:
         raise ValueError(
@@ -128,24 +128,8 @@ def get_model_path(model_name: str) -> str:
             f"Доступные модели: {SUPPORTED_MODELS}"
         )
 
-    if model_name == "logistic_regression":
-        return str(MODEL_PATH)
+    return f"{MODEL_PATH}/{model_name}/model"
 
-    # MODEL_PATH сейчас указывает на:
-    # .../models/logistic_regression/model
-    suffix = "/logistic_regression/model"
-
-    model_path = str(MODEL_PATH)
-
-    if not model_path.endswith(suffix):
-        raise ValueError(
-            "Не удалось определить базовую директорию моделей. "
-            "Проверь MODEL_PATH в config.py."
-        )
-
-    base_path = model_path[:-len(suffix)]
-
-    return f"{base_path}/random_forest/model"
 
 # =========================
 # PIPELINE

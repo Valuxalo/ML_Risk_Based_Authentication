@@ -7,7 +7,13 @@ authors = [
     { name = "Valuxalo", email = "cleo200997@mail.ru" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "boto3>=1.44.19",
+    "dotenv>=0.9.9",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pyspark==4.3.0",
+]
 
 [project.scripts]
 auto-ml-big-data = "auto_ml_big_data:main"
