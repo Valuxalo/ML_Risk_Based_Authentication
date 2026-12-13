@@ -1,84 +1,18 @@
 from pathlib import Path
-import os
 
+from config import PARQUET_PATH, RAW_DATA_PATH
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
-
-
-# ============================================================
-# PATHS
-# ============================================================
-
-ROOT_DIR = Path(__file__).resolve().parents[2]
-
-DATA_PATH = ROOT_DIR / "data" / "rba-dataset.csv"
-
-OUTPUT_DIR = ROOT_DIR / "data" / "processed"
-
-SPARK_TEMP_DIR = Path(
-    "/run/media/vvk/StorageValya/spark-work/tmp"
-)
-
-SPARK_WAREHOUSE_DIR = Path(
-    "/run/media/vvk/StorageValya/spark-work/warehouse"
-)
-
-
-# ============================================================
-# SPARK SESSION
-# ============================================================
-
-def create_spark_session(
-    app_name: str = "AccountRiskAnalysis",
-    master: str = "local[2]",
-) -> SparkSession:
-    """
-    Создание новой SparkSession.
-    """
-
-    SPARK_TEMP_DIR.mkdir(parents=True, exist_ok=True)
-    SPARK_WAREHOUSE_DIR.mkdir(parents=True, exist_ok=True)
-
-    # Директория для временных файлов Spark
-    os.environ["SPARK_LOCAL_DIRS"] = str(SPARK_TEMP_DIR)
-
-    spark = (
-        SparkSession.builder
-        .master(master)
-        .appName(app_name)
-        .config(
-            "spark.sql.warehouse.dir",
-            str(SPARK_WAREHOUSE_DIR),
-        )
-        .config("spark.sql.shuffle.partitions", "4")
-        .config("spark.sql.adaptive.enabled", "true")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-
-    print(f"Spark version: {spark.version}")
-    print(f"Hadoop version: {spark._jvm.org.apache.hadoop.util.VersionInfo.getVersion()}")
-
-    return spark
-
-
-def stop_spark_session(spark: SparkSession) -> None:
-    """
-    Остановка SparkSession и SparkContext.
-    """
-
-    if spark is not None:
-        spark.stop()
-        print("\nSpark stopped.")
-
+from spark_session import create_spark_session, stop_spark_session
 
 # ============================================================
 # DATA LOADING
 # ============================================================
 
+
 def load_csv(
     spark: SparkSession,
-    file_path: Path = DATA_PATH,
+    file_path: Path = RAW_DATA_PATH,
     infer_schema: bool = True,
 ) -> DataFrame:
     """
@@ -86,15 +20,12 @@ def load_csv(
     """
 
     if not file_path.exists():
-        raise FileNotFoundError(
-            f"Dataset not found: {file_path}"
-        )
+        raise FileNotFoundError(f"Dataset not found: {file_path}")
 
     print("\nLoading CSV...")
 
     df = (
-        spark.read
-        .option("header", True)
+        spark.read.option("header", True)
         .option("inferSchema", infer_schema)
         .option("timestampFormat", "yyyy-MM-dd HH:mm:ss.SSS")
         .csv(str(file_path))
@@ -108,6 +39,7 @@ def load_csv(
 # ============================================================
 # BASIC INFORMATION
 # ============================================================
+
 
 def show_dataset_info(df: DataFrame) -> None:
     """
@@ -152,17 +84,13 @@ def show_sample(
 # DATA QUALITY
 # ============================================================
 
+
 def calculate_null_counts(df: DataFrame) -> DataFrame:
     """
     Подсчёт пропущенных значений по колонкам.
     """
 
-    expressions = [
-        F.count(
-            F.when(F.col(c).isNull(), 1)
-        ).alias(c)
-        for c in df.columns
-    ]
+    expressions = [F.count(F.when(F.col(c).isNull(), 1)).alias(c) for c in df.columns]
 
     result = df.agg(*expressions)
 
@@ -180,10 +108,7 @@ def calculate_approx_unique_counts(
     Приблизительное количество уникальных значений.
     """
 
-    expressions = [
-        F.approx_count_distinct(F.col(c)).alias(c)
-        for c in df.columns
-    ]
+    expressions = [F.approx_count_distinct(F.col(c)).alias(c) for c in df.columns]
 
     result = df.agg(*expressions)
 
@@ -198,6 +123,7 @@ def calculate_approx_unique_counts(
 # TARGET ANALYSIS
 # ============================================================
 
+
 def show_target_distribution(
     df: DataFrame,
     target: str = "Is Account Takeover",
@@ -206,11 +132,7 @@ def show_target_distribution(
     Распределение классов целевой переменной.
     """
 
-    result = (
-        df.groupBy(target)
-        .count()
-        .orderBy(target)
-    )
+    result = df.groupBy(target).count().orderBy(target)
 
     print("\n========== TARGET DISTRIBUTION ==========")
 
@@ -227,11 +149,7 @@ def show_login_distribution(
     Распределение успешных и неуспешных авторизаций.
     """
 
-    result = (
-        df.groupBy(column)
-        .count()
-        .orderBy(column)
-    )
+    result = df.groupBy(column).count().orderBy(column)
 
     print("\n========== LOGIN DISTRIBUTION ==========")
 
@@ -243,6 +161,7 @@ def show_login_distribution(
 # ============================================================
 # TIMESTAMP ANALYSIS
 # ============================================================
+
 
 def show_timestamp_range(
     df: DataFrame,
@@ -263,6 +182,7 @@ def show_timestamp_range(
 
     return result
 
+
 def analyze_ato_by_month(spark: SparkSession):
     """
     Анализ распределения ATO-событий по месяцам.
@@ -270,21 +190,14 @@ def analyze_ato_by_month(spark: SparkSession):
 
     print("\n========== ATO DISTRIBUTION BY MONTH ==========")
 
-    df = spark.read.parquet(str(OUTPUT_PATH))
+    df = spark.read.parquet(str(PARQUET_PATH))
 
     monthly_stats = (
-        df
-        .groupBy("login_year", "login_month")
-        .agg(
-            F.count("*").alias("total_records"),
-            F.sum("label").alias("ato_count")
-        )
+        df.groupBy("login_year", "login_month")
+        .agg(F.count("*").alias("total_records"), F.sum("label").alias("ato_count"))
         .withColumn(
             "ato_rate_percent",
-            F.round(
-                F.col("ato_count") / F.col("total_records") * 100,
-                6
-            )
+            F.round(F.col("ato_count") / F.col("total_records") * 100, 6),
         )
         .orderBy("login_year", "login_month")
     )
@@ -296,10 +209,12 @@ def analyze_ato_by_month(spark: SparkSession):
     df.groupBy("label").count().show()
 
     return monthly_stats
-    
+
+
 # ============================================================
 # DATA SAVING
 # ============================================================
+
 
 def save_parquet(
     df: DataFrame,
@@ -316,14 +231,10 @@ def save_parquet(
         exist_ok=True,
     )
 
-    (
-        df.write
-        .mode(mode)
-        .option("compression", compression)
-        .parquet(str(output_path))
-    )
+    (df.write.mode(mode).option("compression", compression).parquet(str(output_path)))
 
     print(f"\nParquet saved: {output_path}")
+
 
 def analyze_target_features(
     df: DataFrame,
@@ -340,38 +251,17 @@ def analyze_target_features(
     print("Positive records:", positive_df.count())
 
     print("\nATO by country:")
-    (
-        positive_df
-        .groupBy("Country")
-        .count()
-        .orderBy(F.desc("count"))
-        .show(15)
-    )
+    (positive_df.groupBy("Country").count().orderBy(F.desc("count")).show(15))
 
     print("\nATO by device:")
-    (
-        positive_df
-        .groupBy("Device Type")
-        .count()
-        .orderBy(F.desc("count"))
-        .show()
-    )
+    (positive_df.groupBy("Device Type").count().orderBy(F.desc("count")).show())
 
     print("\nATO by login success:")
-    (
-        positive_df
-        .groupBy("Login Successful")
-        .count()
-        .show()
-    )
+    (positive_df.groupBy("Login Successful").count().show())
 
     print("\nATO by attack IP:")
-    (
-        positive_df
-        .groupBy("Is Attack IP")
-        .count()
-        .show()
-    )
+    (positive_df.groupBy("Is Attack IP").count().show())
+
 
 def analyze_ato_rates(df, target="Is Account Takeover"):
     """
@@ -396,9 +286,7 @@ def analyze_ato_rates(df, target="Is Account Takeover"):
             df.groupBy(column)
             .agg(
                 F.count("*").alias("total"),
-                F.sum(
-                    F.when(F.col(target) == True, 1).otherwise(0)
-                ).alias("ato_count"),
+                F.sum(F.when(F.col(target) == True, 1).otherwise(0)).alias("ato_count"),
             )
             .withColumn(
                 "ato_rate",
@@ -411,6 +299,7 @@ def analyze_ato_rates(df, target="Is Account Takeover"):
         )
 
         result.show(20, truncate=False)
+
 
 def analyze_temporal_features(df, target="Is Account Takeover"):
     """
@@ -476,10 +365,11 @@ def analyze_temporal_features(df, target="Is Account Takeover"):
 # MAIN PIPELINE
 # ============================================================
 
+
 def main() -> None:
 
     spark = None
-    
+
     try:
         # 1. Создание SparkSession
         spark = create_spark_session()
@@ -521,7 +411,6 @@ def main() -> None:
         # Spark остановится даже при возникновении ошибки
         if spark is not None:
             stop_spark_session(spark)
-
 
 
 if __name__ == "__main__":

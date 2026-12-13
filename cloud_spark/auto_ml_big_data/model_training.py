@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from pyspark.ml import Pipeline
 from pyspark.ml.classification import (
     LogisticRegression,
@@ -14,14 +12,14 @@ from pyspark.ml.feature import (
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from auto_ml_big_data.config import (SPLITS_PATH, 
-                    MODEL_PATH,
-                    ENVIRONMENT,
-                    SUPPORTED_MODELS,
-                    MODEL_NAME
-                    )
-from auto_ml_big_data.spark_session import stop_spark_session, create_spark_session
-
+from auto_ml_big_data.config import (
+    ENVIRONMENT,
+    MODEL_NAME,
+    MODEL_PATH,
+    SPLITS_PATH,
+    SUPPORTED_MODELS,
+)
+from auto_ml_big_data.spark_session import create_spark_session, stop_spark_session
 
 NUMERIC_FEATURES = [
     "login_hour",
@@ -45,22 +43,14 @@ LABEL_COL = "label"
 WEIGHT_COL = "class_weight"
 
 
-
 def load_sample(spark):
     df = spark.read.parquet(str(SPLITS_PATH))
-    if ENVIRONMENT == 'local':
-        train_df = (
-            df.filter(F.col("split") == "train")
-            .filter(
-                (F.col("label") == 1) |
-                (
-                    (F.col("label") == 0) &
-                    (F.rand(seed=42) < 0.01)
-                )
-            )
+    if ENVIRONMENT == "local":
+        train_df = df.filter(F.col("split") == "train").filter(
+            (F.col("label") == 1) | ((F.col("label") == 0) & (F.rand(seed=42) < 0.01))
         )
 
-    elif ENVIRONMENT == 'cloud':
+    elif ENVIRONMENT == "cloud":
         train_df = df.filter(F.col("split") == "train")
 
     return train_df
@@ -69,16 +59,9 @@ def load_sample(spark):
 def calculate_class_weights(train_df: DataFrame):
     """Рассчитывает сбалансированные веса классов."""
 
-    counts = (
-        train_df.groupBy(LABEL_COL)
-        .count()
-        .collect()
-    )
+    counts = train_df.groupBy(LABEL_COL).count().collect()
 
-    class_counts = {
-        int(row[LABEL_COL]): row["count"]
-        for row in counts
-    }
+    class_counts = {int(row[LABEL_COL]): row["count"] for row in counts}
 
     negative_count = class_counts.get(0, 0)
     positive_count = class_counts.get(1, 0)
@@ -115,17 +98,18 @@ def add_class_weights(
         ).otherwise(F.lit(negative_weight)),
     )
 
+
 # =========================
 # MODEL PATH
 # =========================
+
 
 def get_model_path(model_name: str = MODEL_NAME) -> str:
     """Возвращает путь для сохранения конкретной модели."""
 
     if model_name not in SUPPORTED_MODELS:
         raise ValueError(
-            f"Неизвестная модель: {model_name}. "
-            f"Доступные модели: {SUPPORTED_MODELS}"
+            f"Неизвестная модель: {model_name}. Доступные модели: {SUPPORTED_MODELS}"
         )
 
     return f"{MODEL_PATH}/{model_name}/model"
@@ -134,6 +118,7 @@ def get_model_path(model_name: str = MODEL_NAME) -> str:
 # =========================
 # PIPELINE
 # =========================
+
 
 def build_pipeline(model_name: str) -> Pipeline:
     """Создаёт ML Pipeline для выбранной модели."""
@@ -173,17 +158,14 @@ def build_pipeline(model_name: str) -> Pipeline:
             "login_year",
             "rtt_imputed",
             "rtt_missing",
-        ] + [
-            f"{column}_encoded"
-            for column in CATEGORICAL_FEATURES
-        ],
+        ]
+        + [f"{column}_encoded" for column in CATEGORICAL_FEATURES],
         outputCol="features",
         handleInvalid="keep",
     )
     print(f"Выбрана модель: {model_name}")
-     # Выбор модели
+    # Выбор модели
     if model_name == "logistic_regression":
-
         classifier = LogisticRegression(
             featuresCol="features",
             labelCol=LABEL_COL,
@@ -195,7 +177,6 @@ def build_pipeline(model_name: str) -> Pipeline:
         )
 
     elif model_name == "random_forest":
-
         classifier = RandomForestClassifier(
             featuresCol="features",
             labelCol=LABEL_COL,
@@ -232,9 +213,7 @@ def run_training(
         train_df = load_sample(spark)
 
     # Веса классов
-    negative_weight, positive_weight = calculate_class_weights(
-        train_df
-    )
+    negative_weight, positive_weight = calculate_class_weights(train_df)
 
     weighted_train = add_class_weights(
         train_df,
@@ -262,16 +241,11 @@ def run_training(
     return model
 
 
-
-
 if __name__ == "__main__":
-
     spark = None
 
     try:
-        spark = create_spark_session(
-            app_name="ATOModelTraining"
-        )
+        spark = create_spark_session(app_name="ATOModelTraining")
 
         run_training(
             spark=spark,

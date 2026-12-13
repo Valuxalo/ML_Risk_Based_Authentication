@@ -1,17 +1,13 @@
-from datetime import datetime
 import logging
+from datetime import datetime
 
 from auto_ml_big_data.config import ENVIRONMENT, MODEL_NAME
+from auto_ml_big_data.model_evaluation import run_evaluation
+from auto_ml_big_data.model_training import run_training
 from auto_ml_big_data.spark_session import (
     create_spark_session,
     stop_spark_session,
 )
-from auto_ml_big_data.convert_to_parquet import run_conversion
-from auto_ml_big_data.feature_engineering import run_feature_engineering
-from auto_ml_big_data.data_split import run_data_split
-from auto_ml_big_data.model_training import run_training
-from auto_ml_big_data.model_evaluation import run_evaluation
-
 
 logging.basicConfig(
     level=logging.INFO,
@@ -57,14 +53,13 @@ def run_pipeline():
 
         logger.info("Spark session created successfully")
 
-
         # -----------------------------
         # 2. CSV -> Parquet
         # -----------------------------
 
         logger.info("STEP 2: CSV to Parquet conversion")
 
-#        run_conversion(spark)
+        #        run_conversion(spark)
 
         logger.info("Parquet conversion completed")
 
@@ -74,7 +69,7 @@ def run_pipeline():
 
         logger.info("STEP 3: Feature Engineering")
 
-#        run_feature_engineering(spark)
+        #        run_feature_engineering(spark)
 
         logger.info("Feature Engineering completed")
 
@@ -84,7 +79,7 @@ def run_pipeline():
 
         logger.info("STEP 4: Data Splitting")
 
-#        run_data_split(spark)
+        #        run_data_split(spark)
 
         logger.info("Data splitting completed")
 

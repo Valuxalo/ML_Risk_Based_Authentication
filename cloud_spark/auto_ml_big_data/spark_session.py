@@ -22,11 +22,7 @@ def create_spark_session(
             "Set ENVIRONMENT=cloud."
         )
 
-    spark = (
-        SparkSession.builder
-        .appName(app_name)
-        .getOrCreate()
-    )
+    spark = SparkSession.builder.appName(app_name).getOrCreate()
 
     # Уровень логирования
     spark.sparkContext.setLogLevel("WARN")
@@ -52,6 +48,7 @@ def create_spark_session(
     print("\nCloud Spark session created successfully.")
 
     return spark
+
 
 def stop_spark_session(spark: SparkSession) -> None:
     """

@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -9,12 +8,12 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT_DIR / ".env")
 
 from auto_ml_big_data.config import (
-    ENVIRONMENT,
-    SPARK_TEMP_DIR,
-    SPARK_WAREHOUSE_DIR,
-    S3_ENDPOINT,
     AWS_ACCESS_KEY_ID,
     AWS_SECRET_ACCESS_KEY,
+    ENVIRONMENT,
+    S3_ENDPOINT,
+    SPARK_TEMP_DIR,
+    SPARK_WAREHOUSE_DIR,
 )
 
 
@@ -27,8 +26,7 @@ def create_spark_session(
     """
 
     builder = (
-        SparkSession.builder
-        .appName(app_name)
+        SparkSession.builder.appName(app_name)
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.adaptive.enabled", "true")
         .config("spark.sql.adaptive.coalescePartitions.enabled", "true")
@@ -39,13 +37,11 @@ def create_spark_session(
     # ========================================================
 
     if ENVIRONMENT == "local":
-
         Path(SPARK_TEMP_DIR).mkdir(parents=True, exist_ok=True)
         Path(SPARK_WAREHOUSE_DIR).mkdir(parents=True, exist_ok=True)
 
         builder = (
-            builder
-            .master(master or "local[2]")
+            builder.master(master or "local[2]")
             .config("spark.local.dir", str(SPARK_TEMP_DIR))
             .config(
                 "spark.sql.warehouse.dir",
@@ -59,10 +55,8 @@ def create_spark_session(
     # ========================================================
 
     elif ENVIRONMENT == "cloud":
-
         builder = (
-            builder
-            .config("spark.local.dir", str(SPARK_TEMP_DIR))
+            builder.config("spark.local.dir", str(SPARK_TEMP_DIR))
             .config(
                 "spark.sql.warehouse.dir",
                 str(SPARK_WAREHOUSE_DIR),
@@ -72,23 +66,12 @@ def create_spark_session(
 
         # S3A configuration
         s3a_config = {
-            "spark.hadoop.fs.s3a.impl":
-                "org.apache.hadoop.fs.s3a.S3AFileSystem",
-
-            "spark.hadoop.fs.s3a.endpoint":
-                S3_ENDPOINT,
-
-            "spark.hadoop.fs.s3a.endpoint.region":
-                "ru-central1",
-
-            "spark.hadoop.fs.s3a.path.style.access":
-                "true",
-
-            "spark.hadoop.fs.s3a.connection.ssl.enabled":
-                "true",
-
-            "spark.hadoop.fs.s3a.aws.credentials.provider":
-                "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider",
+            "spark.hadoop.fs.s3a.impl": "org.apache.hadoop.fs.s3a.S3AFileSystem",
+            "spark.hadoop.fs.s3a.endpoint": S3_ENDPOINT,
+            "spark.hadoop.fs.s3a.endpoint.region": "ru-central1",
+            "spark.hadoop.fs.s3a.path.style.access": "true",
+            "spark.hadoop.fs.s3a.connection.ssl.enabled": "true",
+            "spark.hadoop.fs.s3a.aws.credentials.provider": "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider",
         }
 
         for key, value in s3a_config.items():
@@ -102,12 +85,7 @@ def create_spark_session(
     # ========================================================
 
     if ENVIRONMENT == "cloud":
-
-        hadoop_conf = (
-            spark.sparkContext
-            ._jsc
-            .hadoopConfiguration()
-        )
+        hadoop_conf = spark.sparkContext._jsc.hadoopConfiguration()
 
         hadoop_conf.set(
             "fs.s3a.access.key",

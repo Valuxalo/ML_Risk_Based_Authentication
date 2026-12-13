@@ -1,11 +1,12 @@
 from pathlib import Path
-from pyspark.sql import functions as F
-from pyspark.sql import DataFrame, SparkSession
 
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as F
 from spark_session import create_spark_session, stop_spark_session
+
 from auto_ml_big_data.config import (
-    PARQUET_PATH,
     FEATURES_PATH,
+    PARQUET_PATH,
 )
 
 
@@ -16,32 +17,15 @@ def create_features(df: DataFrame) -> DataFrame:
 
     # 1. Временные признаки
     df = (
-        df
-        .withColumn(
-            "login_hour",
-            F.hour("Login Timestamp")
-        )
-        .withColumn(
-            "login_day_of_week",
-            F.dayofweek("Login Timestamp")
-        )
-        .withColumn(
-            "login_month",
-            F.month("Login Timestamp")
-        )
-        .withColumn(
-            "login_year",
-            F.year("Login Timestamp")
-        )
+        df.withColumn("login_hour", F.hour("Login Timestamp"))
+        .withColumn("login_day_of_week", F.dayofweek("Login Timestamp"))
+        .withColumn("login_month", F.month("Login Timestamp"))
+        .withColumn("login_year", F.year("Login Timestamp"))
     )
 
     # 2. Признак отсутствия RTT
     df = df.withColumn(
-        "rtt_missing",
-        F.when(
-            F.col("Round-Trip Time [ms]").isNull(),
-            1
-        ).otherwise(0)
+        "rtt_missing", F.when(F.col("Round-Trip Time [ms]").isNull(), 1).otherwise(0)
     )
 
     # 3. Формирование итогового набора признаков
@@ -50,51 +34,24 @@ def create_features(df: DataFrame) -> DataFrame:
         F.col("login_day_of_week"),
         F.col("login_month"),
         F.col("login_year"),
-
         F.col("Round-Trip Time [ms]").alias("rtt"),
         F.col("rtt_missing"),
-
-        F.coalesce(
-            F.col("Country"),
-            F.lit("__MISSING__")
-        ).alias("country"),
-
-        F.coalesce(
-            F.col("Region"),
-            F.lit("__MISSING__")
-        ).alias("region"),
-
-        F.coalesce(
-            F.col("ASN").cast("string"),
-            F.lit("__MISSING__")
-        ).alias("asn"),
-
-        F.coalesce(
-            F.col("Browser Name and Version"),
-            F.lit("__MISSING__")
-        ).alias("browser"),
-
-        F.coalesce(
-            F.col("OS Name and Version"),
-            F.lit("__MISSING__")
-        ).alias("os"),
-
-        F.coalesce(
-            F.col("Device Type"),
-            F.lit("__MISSING__")
-        ).alias("device_type"),
-
-        F.col("Is Account Takeover")
-        .cast("double")
-        .alias("label")
+        F.coalesce(F.col("Country"), F.lit("__MISSING__")).alias("country"),
+        F.coalesce(F.col("Region"), F.lit("__MISSING__")).alias("region"),
+        F.coalesce(F.col("ASN").cast("string"), F.lit("__MISSING__")).alias("asn"),
+        F.coalesce(F.col("Browser Name and Version"), F.lit("__MISSING__")).alias(
+            "browser"
+        ),
+        F.coalesce(F.col("OS Name and Version"), F.lit("__MISSING__")).alias("os"),
+        F.coalesce(F.col("Device Type"), F.lit("__MISSING__")).alias("device_type"),
+        F.col("Is Account Takeover").cast("double").alias("label"),
     )
 
     # 4. Удаляем записи без целевой переменной
-    features_df = features_df.filter(
-        F.col("label").isNotNull()
-    )
+    features_df = features_df.filter(F.col("label").isNotNull())
 
     return features_df
+
 
 def analyze_ato_by_month(spark: SparkSession):
     """
@@ -106,18 +63,11 @@ def analyze_ato_by_month(spark: SparkSession):
     df = spark.read.parquet(str(FEATURES_PATH))
 
     monthly_stats = (
-        df
-        .groupBy("login_year", "login_month")
-        .agg(
-            F.count("*").alias("total_records"),
-            F.sum("label").alias("ato_count")
-        )
+        df.groupBy("login_year", "login_month")
+        .agg(F.count("*").alias("total_records"), F.sum("label").alias("ato_count"))
         .withColumn(
             "ato_rate_percent",
-            F.round(
-                F.col("ato_count") / F.col("total_records") * 100,
-                6
-            )
+            F.round(F.col("ato_count") / F.col("total_records") * 100, 6),
         )
         .orderBy("login_year", "login_month")
     )
@@ -130,10 +80,11 @@ def analyze_ato_by_month(spark: SparkSession):
 
     return monthly_stats
 
+
 def run_feature_engineering(
     spark: SparkSession,
     input_path: Path = PARQUET_PATH,
-    output_path: Path = FEATURES_PATH
+    output_path: Path = FEATURES_PATH,
 ) -> DataFrame:
 
     print("\n========== FEATURE ENGINEERING ==========")
@@ -162,8 +113,7 @@ def run_feature_engineering(
     print("\nSaving engineered dataset...")
 
     (
-        features_df.write
-        .mode("overwrite")
+        features_df.write.mode("overwrite")
         .option("compression", "snappy")
         .parquet(str(output_path))
     )
@@ -181,12 +131,11 @@ def run_feature_engineering(
 
     return features_df
 
+
 def main():
     spark = None
     try:
-        spark = create_spark_session(
-            app_name="FeatureEngineering"
-        )
+        spark = create_spark_session(app_name="FeatureEngineering")
 
         run_feature_engineering(spark)
         analyze_ato_by_month(spark)

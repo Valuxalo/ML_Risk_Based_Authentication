@@ -10,15 +10,17 @@ ENVIRONMENT = os.getenv("ENVIRONMENT", "local")
 # LOCAL
 # =========================
 
+
 def find_project_root():
     current_dir = Path.cwd()
     for path in [current_dir, *current_dir.parents]:
-            if (path / "pyproject.toml").exists():
-                return path
+        if (path / "pyproject.toml").exists():
+            return path
 
     raise FileNotFoundError(
         "Не удалось найти pyproject.toml в текущей директории или родительских папках."
-        )
+    )
+
 
 ROOT_DIR = find_project_root()
 
@@ -28,7 +30,7 @@ SUPPORTED_MODELS = [
     "logistic_regression",
     "random_forest",
 ]
-MODEL_NAME="random_forest"
+MODEL_NAME = "random_forest"
 # =========================
 # CLOUD
 # =========================
@@ -38,7 +40,6 @@ S3_PREFIX = f"s3a://{S3_BUCKET}/ato-project"
 S3_ENDPOINT = "storage.yandexcloud.net"
 
 if ENVIRONMENT == "local":
-
     RAW_DATA_PATH = str(ROOT_DIR / "data" / "rba-dataset.csv")
 
     PARQUET_PATH = str(LOCAL_WORK_DIR / "parquet_snappy")
@@ -47,14 +48,11 @@ if ENVIRONMENT == "local":
     SPARK_TEMP_DIR = str(LOCAL_WORK_DIR / "tmp")
     SPARK_WAREHOUSE_DIR = str(LOCAL_WORK_DIR / "warehouse")
 
-    MODEL_PATH = str(
-        ROOT_DIR / "spark-work" / "models"
-)
+    MODEL_PATH = str(ROOT_DIR / "spark-work" / "models")
 
     RESULTS_PATH = str(LOCAL_WORK_DIR / "results")
 
 elif ENVIRONMENT == "cloud":
-
     if not S3_BUCKET:
         raise ValueError("Не задана переменная S3_BUCKET")
 

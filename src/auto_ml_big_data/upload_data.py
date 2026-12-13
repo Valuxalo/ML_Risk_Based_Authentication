@@ -1,7 +1,8 @@
+from pathlib import Path
+
 import boto3
 from botocore.config import Config
 from dotenv import load_dotenv
-from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
@@ -10,19 +11,19 @@ ENV_FILE = ROOT_DIR / ".env"
 load_dotenv(ENV_FILE)
 
 from config import (
-     AWS_ACCESS_KEY_ID,
-     AWS_SECRET_ACCESS_KEY,
-     RAW_DATA_PATH,
-     S3_ENDPOINT,
-     S3_BUCKET)
+    AWS_ACCESS_KEY_ID,
+    AWS_SECRET_ACCESS_KEY,
+    RAW_DATA_PATH,
+    S3_BUCKET,
+    S3_ENDPOINT,
+)
+
 
 def create_s3_client():
     """Создаёт клиент Yandex Object Storage."""
 
     if not AWS_ACCESS_KEY_ID or not AWS_SECRET_ACCESS_KEY:
-        raise ValueError(
-            "Не заданы AWS_ACCESS_KEY_ID или AWS_SECRET_ACCESS_KEY."
-        )
+        raise ValueError("Не заданы AWS_ACCESS_KEY_ID или AWS_SECRET_ACCESS_KEY.")
 
     return boto3.client(
         "s3",
@@ -53,9 +54,7 @@ def upload_file():
         local_path = str(local_path)
 
     if not __import__("os").path.isfile(local_path):
-        raise FileNotFoundError(
-            f"Файл не найден: {local_path}"
-        )
+        raise FileNotFoundError(f"Файл не найден: {local_path}")
 
     s3_key = "raw/rba-dataset.csv"
 
@@ -83,6 +82,7 @@ def upload_file():
 
 def main() -> None:
     upload_file()
+
 
 if __name__ == "__main__":
     main()

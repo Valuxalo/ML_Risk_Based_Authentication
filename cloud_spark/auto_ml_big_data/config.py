@@ -1,13 +1,12 @@
 import os
-from pathlib import Path
 
-ENVIRONMENT="cloud"
+ENVIRONMENT = "cloud"
 
 SUPPORTED_MODELS = [
     "logistic_regression",
     "random_forest",
 ]
-MODEL_NAME=os.getenv("MODEL_NAME", "random_forest")
+MODEL_NAME = os.getenv("MODEL_NAME", "random_forest")
 # =========================
 # CLOUD
 # =========================
@@ -29,4 +28,3 @@ SPARK_TEMP_DIR = "/tmp/spark"
 SPARK_WAREHOUSE_DIR = "/tmp/spark-warehouse"
 MODEL_PATH = f"{S3_PREFIX}/models"
 RESULTS_PATH = f"{S3_PREFIX}/results"
-

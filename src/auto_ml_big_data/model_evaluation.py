@@ -1,24 +1,19 @@
 import json
-from pathlib import Path
 from os.path import join
+from pathlib import Path
+
+from config import ENVIRONMENT, MODEL_NAME, RESULTS_PATH, SPLITS_PATH
+from model_training import get_model_path
 from pyspark.ml import PipelineModel
 from pyspark.ml.evaluation import (
-    MulticlassClassificationEvaluator,
     BinaryClassificationEvaluator,
+    MulticlassClassificationEvaluator,
 )
 from pyspark.ml.functions import vector_to_array
-from pyspark.sql.types import DoubleType
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
+from spark_session import create_spark_session, stop_spark_session
 
-from model_training import get_model_path
-from config import (MODEL_PATH,
-                    SPLITS_PATH,
-                    MODEL_NAME,
-                    RESULTS_PATH,
-                    ENVIRONMENT
-)
-from spark_session import stop_spark_session, create_spark_session
 
 def load_sample(spark):
     """
@@ -29,35 +24,22 @@ def load_sample(spark):
 
     В cloud загружаются полные выборки.
     """
-        
+
     df = spark.read.parquet(str(SPLITS_PATH))
-    if ENVIRONMENT == 'local':
-        val_df = (
-            df.filter(F.col("split") == "validation")
-            .filter(
-                (F.col("label") == 1) |
-                (
-                    (F.col("label") == 0) &
-                    (F.rand(seed=42) < 0.01)
-                )
-            )
+    if ENVIRONMENT == "local":
+        val_df = df.filter(F.col("split") == "validation").filter(
+            (F.col("label") == 1) | ((F.col("label") == 0) & (F.rand(seed=42) < 0.01))
         )
 
-        test_df = (
-            df.filter(F.col("split") == "test")
-            .filter(
-                (F.col("label") == 1) |
-                (
-                    (F.col("label") == 0) &
-                    (F.rand(seed=42) < 0.01)
-                )
-            )
+        test_df = df.filter(F.col("split") == "test").filter(
+            (F.col("label") == 1) | ((F.col("label") == 0) & (F.rand(seed=42) < 0.01))
         )
-    elif ENVIRONMENT == 'cloud':
+    elif ENVIRONMENT == "cloud":
         val_df = df.filter(F.col("split") == "validation")
         test_df = df.filter(F.col("split") == "test")
 
     return val_df, test_df
+
 
 def load_model(spark: SparkSession, model_name: str = MODEL_NAME):
     """
@@ -70,6 +52,7 @@ def load_model(spark: SparkSession, model_name: str = MODEL_NAME):
     print(f"Model path: {model_path}")
 
     return PipelineModel.load(str(model_path))
+
 
 def evaluate_model(
     predictions: DataFrame,
@@ -95,16 +78,12 @@ def evaluate_model(
     missing_columns = required_columns - set(predictions.columns)
 
     if missing_columns:
-        raise ValueError(
-            f"В predictions отсутствуют колонки: {missing_columns}"
-        )
+        raise ValueError(f"В predictions отсутствуют колонки: {missing_columns}")
 
     # Пересчитываем prediction с выбранным threshold.
     predictions = predictions.withColumn(
         prediction_col,
-        (
-            vector_to_array(F.col("probability"))[1] >= F.lit(threshold)
-        ).cast("double"),
+        (vector_to_array(F.col("probability"))[1] >= F.lit(threshold)).cast("double"),
     )
 
     # -----------------------------
@@ -122,7 +101,6 @@ def evaluate_model(
     }
 
     for metric_name, spark_metric in evaluator_metrics.items():
-
         evaluator = MulticlassClassificationEvaluator(
             labelCol=label_col,
             predictionCol=prediction_col,
@@ -142,7 +120,6 @@ def evaluate_model(
     }
 
     for metric_name, spark_metric in binary_metrics.items():
-
         evaluator = BinaryClassificationEvaluator(
             labelCol=label_col,
             rawPredictionCol="rawPrediction",
@@ -155,12 +132,7 @@ def evaluate_model(
     # 3. Confusion Matrix
     # -----------------------------
 
-    confusion_matrix = (
-        predictions
-        .groupBy(label_col, prediction_col)
-        .count()
-        .collect()
-    )
+    confusion_matrix = predictions.groupBy(label_col, prediction_col).count().collect()
 
     tp = 0
     fp = 0
@@ -168,7 +140,6 @@ def evaluate_model(
     fn = 0
 
     for row in confusion_matrix:
-
         actual = int(row[label_col])
         predicted = int(row[prediction_col])
         count = row["count"]
@@ -201,7 +172,7 @@ def evaluate_model(
     # -----------------------------
     # 5. Output
     # -----------------------------
-    
+
     print("\n========== MODEL EVALUATION ==========")
     print(f"\n========== {dataset_name} ==========")
     print(f"Threshold: {threshold:.2f}")
@@ -254,7 +225,6 @@ def save_metrics(
     )
 
     if ENVIRONMENT == "local":
-
         output_path = Path(metrics_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -264,12 +234,9 @@ def save_metrics(
         )
 
     elif ENVIRONMENT == "cloud":
-
         # Удаляем предыдущую папку с результатами, если она существует.
         hadoop_path = spark._jvm.org.apache.hadoop.fs.Path(metrics_path)
-        filesystem = hadoop_path.getFileSystem(
-            spark._jsc.hadoopConfiguration()
-        )
+        filesystem = hadoop_path.getFileSystem(spark._jsc.hadoopConfiguration())
 
         if filesystem.exists(hadoop_path):
             filesystem.delete(hadoop_path, True)
@@ -282,6 +249,7 @@ def save_metrics(
         ).saveAsTextFile(metrics_path)
 
     print(f"\nMetrics saved to: {metrics_path}")
+
 
 def find_best_threshold(
     predictions: DataFrame,
@@ -304,21 +272,14 @@ def find_best_threshold(
     )
 
     # Проверяем количество положительных примеров.
-    positive_count = probabilities.filter(
-        F.col("label") == 1
-    ).count()
+    positive_count = probabilities.filter(F.col("label") == 1).count()
 
     if positive_count == 0:
-        raise ValueError(
-            "В validation отсутствуют положительные примеры."
-        )
+        raise ValueError("В validation отсутствуют положительные примеры.")
 
     # Получаем распределение предсказаний по порогам.
     # Используем сетку threshold с шагом 0.01.
-    thresholds = [
-        i / 100
-        for i in range(1, 100)
-    ]
+    thresholds = [i / 100 for i in range(1, 100)]
 
     threshold_df = predictions.sparkSession.createDataFrame(
         [(float(t),) for t in thresholds],
@@ -337,7 +298,6 @@ def find_best_threshold(
                     1,
                 ).otherwise(0)
             ).alias("tp"),
-
             F.sum(
                 F.when(
                     (F.col("probability") >= F.col("threshold"))
@@ -345,11 +305,9 @@ def find_best_threshold(
                     1,
                 ).otherwise(0)
             ).alias("fp"),
-
             F.sum(
                 F.when(
-                    (F.col("probability") < F.col("threshold"))
-                    & (F.col("label") == 1),
+                    (F.col("probability") < F.col("threshold")) & (F.col("label") == 1),
                     1,
                 ).otherwise(0)
             ).alias("fn"),
@@ -367,28 +325,20 @@ def find_best_threshold(
         )
     )
 
-    beta_squared = beta ** 2
+    beta_squared = beta**2
 
     metrics_df = metrics_df.withColumn(
         "f_beta",
         F.when(
             beta_squared * F.col("precision") + F.col("recall") > 0,
-            (
-                (1 + beta_squared)
-                * F.col("precision")
-                * F.col("recall")
-            )
-            / (
-                beta_squared * F.col("precision")
-                + F.col("recall")
-            ),
+            ((1 + beta_squared) * F.col("precision") * F.col("recall"))
+            / (beta_squared * F.col("precision") + F.col("recall")),
         ).otherwise(0.0),
     )
 
     # Применяем ограничение по Precision.
     best = (
-        metrics_df
-        .filter(F.col("precision") >= min_precision)
+        metrics_df.filter(F.col("precision") >= min_precision)
         .orderBy(
             F.desc("f_beta"),
             F.desc("precision"),
@@ -398,9 +348,7 @@ def find_best_threshold(
     )
 
     if best is None:
-        raise ValueError(
-            "Не найден threshold, удовлетворяющий min_precision."
-        )
+        raise ValueError("Не найден threshold, удовлетворяющий min_precision.")
 
     result = {
         "threshold": float(best["threshold"]),
@@ -425,7 +373,7 @@ def run_evaluation(
     spark: SparkSession,
     val_df: DataFrame = None,
     test_df: DataFrame = None,
-    model_name: str = MODEL_NAME  
+    model_name: str = MODEL_NAME,
 ):
     """
     Полный процесс оценки сохранённой модели.
@@ -493,6 +441,7 @@ def run_evaluation(
     )
 
     return results
+
 
 def main():
 
